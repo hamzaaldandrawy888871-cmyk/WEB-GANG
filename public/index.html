@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Elfaklhany Gang • لوحة التحكم الشاملة</title>
+    <link rel="icon" type="image/jpeg" href="/logo.jpg" />
+    <link rel="apple-touch-icon" href="/logo.jpg" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+    <!-- شاشة تسجيل الدخول بربط حساب ديسكورد (OAuth2) -->
+    <div id="login-screen" class="login-wrapper">
+        <div class="login-card">
+            <img src="/logo.jpg" alt="Elfaklhany Gang" class="login-logo" />
+            <h1>Elfaklhany Gang</h1>
+            <p class="subtitle">اربط حسابك في ديسكورد للدخول مباشرة حسب رولاتك ورتبتك</p>
+
+            <a href="/api/auth/discord" id="discord-oauth-btn" class="btn btn-primary btn-block" style="display:block;text-decoration:none;text-align:center;">
+                🔗 تسجيل الدخول بحساب ديسكورد
+            </a>
+
+            <div id="oauth-setup-hint" class="hidden" style="margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:10px;font-size:12px;text-align:right;background:var(--panel-2);">
+                <strong>⚙️ تفعيل الربط من Discord Developer Portal:</strong><br/>
+                1) أضف <code>DISCORD_CLIENT_SECRET</code> في ملف <code>.env</code>.<br/>
+                2) في قسم <strong>OAuth2 &gt; Redirects</strong> أضف هذا الرابط:<br/>
+                <code id="oauth-redirect-uri" style="word-break:break-all;display:block;margin-top:4px;color:var(--accent);">—</code>
+            </div>
+
+            <div style="margin-top:14px;">
+                <button type="button" id="toggle-otp-login-btn" class="btn btn-secondary btn-sm" style="width:100%;">
+                    📩 أو الدخول بكود الخاص (بديل)
+                </button>
+            </div>
+
+            <div id="otp-login-box" class="hidden" style="margin-top:12px;">
+                <form id="login-step-1">
+                    <input
+                        type="text"
+                        id="login-user-id"
+                        placeholder="أدخل Discord User ID الخاص بك"
+                        required
+                        autocomplete="username"
+                    />
+                    <button type="submit" id="request-code-btn" class="btn btn-secondary btn-block">📩 إرسال كود التحقق في الخاص</button>
+                </form>
+
+                <form id="login-step-2" class="hidden">
+                    <div class="admin-user-card" style="justify-content:center;">
+                        <img id="otp-user-avatar" src="/logo.jpg" alt="" />
+                        <div style="text-align:right;">
+                            <strong id="otp-user-name">—</strong><br/>
+                            <small id="otp-user-rank" class="muted-text">—</small>
+                        </div>
+                    </div>
+                    <input
+                        type="text"
+                        id="login-otp-code"
+                        placeholder="أدخل الكود المكون من 6 أرقام من خاص البوت"
+                        maxlength="6"
+                        required
+                    />
+                    <button type="submit" class="btn btn-success btn-block">🔓 تأكيد والدخول للوحة</button>
+                    <button type="button" id="login-back-btn" class="btn btn-secondary btn-block mt-10">↩️ تغيير الـ User ID</button>
+                </form>
+            </div>
+
+            <p id="login-error" class="error-text hidden"></p>
+        </div>
+    </div>
+
+    <!-- اللوحة الرئيسية -->
+    <div id="dashboard-screen" class="app-shell hidden">
+        <aside class="sidebar">
+            <div class="brand">
+                <img src="/logo.jpg" alt="Elfaklhany Gang" class="brand-logo" />
+                <div>
+                    <h2>Elfaklhany</h2>
+                    <span>لوحة الإدارة الشاملة</span>
+                </div>
+            </div>
+
+            <div id="admin-user-card" class="admin-user-card hidden">
+                <img id="sidebar-user-avatar" src="/logo.jpg" alt="" />
+                <div style="min-width:0;">
+                    <strong id="sidebar-user-name" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</strong>
+                    <small id="sidebar-user-rank" class="muted-text" style="display:block;">—</small>
+                </div>
+            </div>
+
+            <nav class="nav-links">
+                <button class="nav-btn active" data-tab="overview">📊 نظرة عامة</button>
+                <button class="nav-btn" data-tab="tasks">🎯 التاسكات والورنات</button>
+                <button class="nav-btn" data-tab="leaves">🏖️ الإجازات</button>
+                <button class="nav-btn" data-tab="voices">🔊 إدارة الفويسات</button>
+                <button class="nav-btn" data-tab="radio">📡 الراديو</button>
+                <button class="nav-btn" data-tab="crafting">⚒️ خانة التصنيع</button>
+                <button class="nav-btn" data-tab="laundry">🧼 غسيل الأموال</button>
+                <button class="nav-btn" data-tab="messaging">📨 الرسائل وتصفية الرومات</button>
+                <button class="nav-btn" data-tab="roles">🎖️ رولات الأعضاء</button>
+                <button class="nav-btn" data-tab="permissions">🔐 الصلاحيات والرتب</button>
+                <button class="nav-btn" data-tab="theme">🎨 الألوان والـ IDs</button>
+                <button class="nav-btn" data-tab="logs">🗂️ اللوجات والقوانين</button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button id="refresh-btn" class="btn btn-secondary btn-block">🔄 تحديث الكل</button>
+                <button id="logout-btn" class="btn btn-danger btn-block">🚪 تسجيل الخروج</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <!-- 1) نظرة عامة -->
+            <section id="tab-overview" class="tab-panel active">
+                <div class="page-header">
+                    <h1>📊 نظرة عامة على النظام</h1>
+                    <span id="bot-status-pill" class="pill pill-green">🟢 Online</span>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card"><span class="stat-label">👥 أعضاء الفورم</span><strong id="stat-members">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">🎯 محددين الآن</span><strong id="stat-selected">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">⚠️ عليهم ورنات</span><strong id="stat-warned">0</strong></div>
+                    <div class="stat-card stat-danger"><span class="stat-label">🔴 تحت التحقيق (3/3)</span><strong id="stat-investigation">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">🏖️ إجازات نشطة</span><strong id="stat-active-leaves">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">⏳ طلبات معلقة</span><strong id="stat-pending-leaves">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">🔒 فويسات مقفولة</span><strong id="stat-locked-voices">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">📜 موافقات القوانين</span><strong id="stat-rules">0</strong></div>
+                </div>
+
+                <div class="cards-two-col mt-16">
+                    <div class="card">
+                        <h3>🟢 حالة البوت في ديسكورد</h3>
+                        <p class="muted-text">اختر الحالة المحفوظة للبوت:</p>
+                        <div class="btn-group mt-10">
+                            <button class="btn btn-success btn-sm" onclick="setBotStatus('online')">🟢 Online</button>
+                            <button class="btn btn-secondary btn-sm" onclick="setBotStatus('idle')">🌙 Idle</button>
+                            <button class="btn btn-danger btn-sm" onclick="setBotStatus('dnd')">⛔ DND</button>
+                            <button class="btn btn-secondary btn-sm" onclick="setBotStatus('invisible')">🔘 Invisible</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>⚠️ إجراءات سريعة (Owner)</h3>
+                        <p class="muted-text">تحديث الفورمات في ديسكورد أو عمل ريست كامل للبيانات:</p>
+                        <div class="btn-group mt-10">
+                            <button class="btn btn-primary btn-sm" onclick="refreshDiscordForms()">🔄 تحديث فورم التاسكات</button>
+                            <button class="btn btn-danger btn-sm" onclick="fullBotReset()">🧹 ريست البوت بالكامل</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2) التاسكات والورنات (نظام اختيار سهل جدًا) -->
+            <section id="tab-tasks" class="tab-panel">
+                <div class="page-header">
+                    <h1>🎯 نظام التاسكات والورنات (تحديد سهل + تنفيذ فوري في الديسكورد)</h1>
+                    <div class="btn-group">
+                        <input type="text" id="member-search" class="search-input" placeholder="ابحث بالاسم أو ID..." />
+                        <select id="member-filter" class="select-input">
+                            <option value="all">الكل</option>
+                            <option value="clean">✅ سليم فقط</option>
+                            <option value="warned">⚠️ بـ ورن فقط</option>
+                            <option value="investigation">🔴 تحت التحقيق (3/3)</option>
+                            <option value="selected">🎯 المحددين فقط</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- شريط الإجراءات السريعة على المحددين -->
+                <div class="card action-bar">
+                    <div class="action-bar-info">
+                        <span>المحددين الآن: <strong id="selected-count-badge">0</strong> عضو</span>
+                        <button class="btn btn-secondary btn-sm" onclick="selectAllVisible()">☑️ تحديد الكل</button>
+                        <button class="btn btn-secondary btn-sm" onclick="clearLocalSelection()">✖️ إلغاء التحديد</button>
+                        <button class="btn btn-primary btn-sm" onclick="saveSharedSelection()">💾 حفظ التحديد في الديسكورد (12س)</button>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-warning btn-sm" onclick="openActionModal('alert')">🔔 تحذير شفوي للمحددين</button>
+                        <button class="btn btn-danger btn-sm" onclick="openActionModal('warn')">⚠️ إعطاء ورن للمحددين</button>
+                        <button class="btn btn-success btn-sm" onclick="clearSelectedWarns()">🧹 تصفية ورنات المحددين</button>
+                        <button class="btn btn-secondary btn-sm" onclick="openAddMemberBox()">➕ إضافة عضو من السيرفر</button>
+                    </div>
+                </div>
+
+                <!-- صندوق إضافة عضو من حاملي رول الفكهاني -->
+                <div id="add-member-box" class="card mt-16 hidden">
+                    <div class="page-header">
+                        <h3>➕ إضافة أعضاء للفورم (يظهر فقط حاملو رول الفكهاني / النيو فكهاني غير المضافين)</h3>
+                        <button class="btn btn-secondary btn-sm" onclick="toggleAddMemberBox(false)">إغلاق</button>
+                    </div>
+                    <div id="available-fakhany-list" class="chips-grid"></div>
+                </div>
+
+                <div class="table-card mt-16">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>تحديد</th>
+                                <th>العضو</th>
+                                <th>درجة الورن</th>
+                                <th>آخر سبب</th>
+                                <th>تحكم سريع</th>
+                            </tr>
+                        </thead>
+                        <tbody id="members-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 3) الإجازات -->
+            <section id="tab-leaves" class="tab-panel">
+                <div class="page-header">
+                    <h1>🏖️ إدارة الإجازات</h1>
+                    <div class="btn-group">
+                        <select id="leave-filter" class="select-input">
+                            <option value="all">كل الحالات</option>
+                            <option value="pending">⏳ معلقة</option>
+                            <option value="active">🟢 نشطة</option>
+                            <option value="completed">✅ منتهية</option>
+                            <option value="rejected">❌ مرفوضة</option>
+                        </select>
+                        <button class="btn btn-danger btn-sm" onclick="purgeLeaveRoom()">🧹 مسح رسائل روم الإجازات</button>
+                    </div>
+                </div>
+
+                <div class="card mb-16">
+                    <h3>➕ إضافة إجازة فورية لموظف</h3>
+                    <form id="add-leave-form" class="inline-form">
+                        <input type="text" id="leave-add-uid" placeholder="User ID الموظف" required />
+                        <input type="number" id="leave-add-days" placeholder="عدد الأيام" min="1" max="365" required />
+                        <input type="text" id="leave-add-reason" placeholder="سبب الإجازة (إلزامي)" required />
+                        <button type="submit" class="btn btn-success">إضافة وإرسال DM</button>
+                    </form>
+                </div>
+
+                <div class="table-card">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>الموظف</th>
+                                <th>المدة</th>
+                                <th>السبب</th>
+                                <th>بواسطة الإداري</th>
+                                <th>سبب الرفض / الإيقاف</th>
+                                <th>الحالة</th>
+                                <th>الانتهاء المتوقع</th>
+                                <th>إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaves-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 4) إدارة الفويسات -->
+            <section id="tab-voices" class="tab-panel">
+                <div class="page-header">
+                    <h1>🔊 إدارة وقفل الفويسات</h1>
+                    <button class="btn btn-secondary btn-sm" onclick="loadVoices()">🔄 تحديث الفويسات</button>
+                </div>
+
+                <div class="cards-two-col">
+                    <div class="card">
+                        <h3>🔒 الفويسات المقفولة بالبوت</h3>
+                        <ul id="locked-voices-list" class="item-list"></ul>
+                    </div>
+
+                    <div class="card">
+                        <h3>🔊 كل الرومات الصوتية بالسيرفر</h3>
+                        <ul id="all-voices-list" class="item-list"></ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5) إدارة الراديو -->
+            <section id="tab-radio" class="tab-panel">
+                <div class="page-header">
+                    <h1>📡 إدارة الراديو</h1>
+                    <button class="btn btn-danger btn-sm" onclick="resetRadio()">🧹 تصفير لوحة الراديو ومسح الروم</button>
+                </div>
+
+                <div class="card">
+                    <h3>📡 إنشاء أو تحديث الراديو (يرسل الصورة بالبيانات والتاريخ و @everyone)</h3>
+                    <form id="radio-form" class="grid-form">
+                        <label>رقم الراديو <input type="text" id="radio-number" placeholder="مثال: 301" required /></label>
+                        <label>الباسورد <input type="text" id="radio-password" placeholder="مثال: 707" required /></label>
+                        <label>اسم المنشئ <input type="text" id="radio-creator" placeholder="مثال: !Reko" /></label>
+                        <label>ملاحظات (اختياري) <input type="text" id="radio-notes" placeholder="أي ملاحظة تظهر فوق الصورة..." /></label>
+                        <button type="submit" class="btn btn-primary">📡 نشر / تحديث الراديو في الديسكورد</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 6) الرسائل وتصفية الرومات -->
+            <section id="tab-messaging" class="tab-panel">
+                <div class="page-header">
+                    <h1>📨 إرسال رسائل بالبوت وتصفية الرومات</h1>
+                </div>
+
+                <div class="cards-two-col">
+                    <div class="card">
+                        <h3>💬 إرسال رسالة في روم أو خاص (DM)</h3>
+                        <form id="send-msg-form" class="grid-form">
+                            <label>
+                                نوع الإرسال
+                                <select id="msg-target-type">
+                                    <option value="channel">💬 روم في السيرفر</option>
+                                    <option value="dm">📨 رسالة خاصة (DM)</option>
+                                </select>
+                            </label>
+                            <label id="msg-channel-wrap">
+                                اختر الروم
+                                <select id="msg-channel-select"></select>
+                            </label>
+                            <label id="msg-dm-wrap" class="hidden">
+                                User ID العضو
+                                <input type="text" id="msg-dm-uid" placeholder="User ID..." />
+                            </label>
+                            <label>
+                                الشكل
+                                <select id="msg-style">
+                                    <option value="embed">🎨 فورم إيمبد احترافي (Embed)</option>
+                                    <option value="normal">📝 نص طبيعي واضح (بدون بوكس)</option>
+                                </select>
+                            </label>
+                            <label>
+                                الهيدر العلوي (Author)
+                                <input type="text" id="msg-author" placeholder="مثال: 🔓 فتح باب التقديم | Elfaklhany Gang" />
+                            </label>
+                            <label>
+                                العنوان الرئيسي (Title)
+                                <input type="text" id="msg-title" placeholder="مثال: ⚠️ تنويه هام" />
+                            </label>
+                            <label>
+                                التذييل (Footer)
+                                <input type="text" id="msg-footer" placeholder="Elfaklhany Gang" />
+                            </label>
+                            <label>
+                                لون الإيمبد
+                                <input type="color" id="msg-color" value="#7b2cbf" />
+                            </label>
+                            <label>
+                                منشن عام (للرومات)
+                                <select id="msg-mention">
+                                    <option value="">بدون منشن</option>
+                                    <option value="@everyone">@everyone</option>
+                                    <option value="@here">@here</option>
+                                    <option value="@everyone @here">@everyone + @here</option>
+                                </select>
+                            </label>
+                            <label>
+                                منشن رول إضافي (اختياري)
+                                <select id="msg-mention-role">
+                                    <option value="">بدون رول</option>
+                                </select>
+                            </label>
+                            <label>
+                                رابط صورة كبيرة (Image URL)
+                                <input type="text" id="msg-image" placeholder="https://..." />
+                            </label>
+                            <label>
+                                رابط صورة مصغرة (Thumbnail URL)
+                                <input type="text" id="msg-thumbnail" placeholder="https://..." />
+                            </label>
+                            <label style="grid-column: 1 / -1;">
+                                نص الرسالة (Description)
+                                <textarea id="msg-content" rows="5" placeholder="اكتب محتوى الرسالة أو الشروط هنا..." required></textarea>
+                            </label>
+                            <button type="submit" class="btn btn-success">📨 إرسال الآن</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>🗑️ تصفية رسائل أي روم</h3>
+                        <div class="inline-form">
+                            <select id="purge-channel-select"></select>
+                            <button class="btn btn-secondary btn-sm" onclick="fetchPurgeMessages()">🔍 جلب الرسائل</button>
+                            <button class="btn btn-danger btn-sm" onclick="purgeWholeChannel()">🗑️ مسح الكل</button>
+                        </div>
+                        <ul id="purge-messages-list" class="item-list"></ul>
+                        <button id="delete-selected-msgs-btn" class="btn btn-danger btn-sm mt-10 hidden" onclick="deleteSelectedMessages()">🗑️ مسح الرسائل المحددة</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7) رولات الأعضاء (بحث بالنيك نايم أو User ID + عرض وسحب وإضافة الرولات) -->
+            <section id="tab-roles" class="tab-panel">
+                <div class="page-header">
+                    <h1>🎖️ إدارة رولات الأعضاء في ديسكورد</h1>
+                    <button class="btn btn-secondary btn-sm" onclick="loadAllData()">🔄 تحديث الأعضاء والأسماء</button>
+                </div>
+
+                <div class="cards-two-col">
+                    <div class="card">
+                        <div class="page-header" style="margin-bottom:10px;">
+                            <h3 style="margin:0;">🔍 ابحث بالنيك نايم في السيرفر أو User ID</h3>
+                            <span id="role-members-count" class="pill pill-purple">0 عضو</span>
+                        </div>
+                        <div class="inline-form">
+                            <input type="text" id="role-search-input" placeholder="ابحث بالنيك نايم (مثل: خالد) أو اليوزر أو ID..." />
+                            <button class="btn btn-primary btn-sm" onclick="lookupMemberByInput()">جلب الرولات</button>
+                        </div>
+                        <div id="role-search-results" class="chips-grid mt-10"></div>
+                    </div>
+
+                    <div class="card">
+                        <h3>👤 رولات العضو المختار</h3>
+                        <div id="selected-role-member-box">
+                            <p class="muted-text">اختر عضوًا من البحث أو أدخل الـ User ID لعرض رولاته الحالية وإدارتها.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 8) الصلاحيات والرتب -->
+            <section id="tab-permissions" class="tab-panel">
+                <div class="page-header">
+                    <h1>🔐 الصلاحيات والرتب ومنع تعديل النفس</h1>
+                </div>
+
+                <div class="cards-two-col">
+                    <div class="card">
+                        <h3>👑 تعيين رتبة لشخص (بالـ User ID)</h3>
+                        <form id="assign-rank-form" class="inline-form">
+                            <input type="text" id="rank-user-id" placeholder="User ID الشخص" required />
+                            <select id="rank-value">
+                                <option value="owner">👑 Owner (كل الصلاحيات + ريست)</option>
+                                <option value="co_owner">🛡️ Co-Owner (كل الصلاحيات ما عدا الريست)</option>
+                                <option value="leave_manager">🏖️ مسئول الإجازات</option>
+                                <option value="supervisor">⭐ مشرف عام</option>
+                                <option value="laundry_manager">🧼 مسئول غسيل</option>
+                                <option value="writer">✍️ كتابة فقط بالبوت</option>
+                            </select>
+                            <button type="submit" class="btn btn-primary">تعيين</button>
+                        </form>
+                        <ul id="ranks-list" class="item-list"></ul>
+                    </div>
+
+                    <div class="card">
+                        <h3>🚫 منع تعديل رولات النفس (بالـ User ID)</h3>
+                        <form id="add-noself-form" class="inline-form">
+                            <input type="text" id="noself-user-id" placeholder="User ID الشخص" required />
+                            <button type="submit" class="btn btn-danger">إضافة للمنع</button>
+                        </form>
+                        <ul id="noself-list" class="item-list"></ul>
+                    </div>
+                </div>
+
+                <div class="card mt-16">
+                    <h3>🎭 آيديهات الرولات المرتبطة بالنظام (مفصولة بفاصلة)</h3>
+                    <form id="roles-config-form" class="grid-form">
+                        <label>⚠️ رولات المشرف العام / الورنات <input type="text" id="cfg-warn-roles" /></label>
+                        <label>🏖️ رولات مسئول الإجازات <input type="text" id="cfg-leave-roles" /></label>
+                        <label>💰 رولات مسئول استلام الفلوس <input type="text" id="cfg-money-roles" /></label>
+                        <label>👁️ رولات رؤية الفويسات (ViewChannel) <input type="text" id="cfg-voice-roles" /></label>
+                        <button type="submit" class="btn btn-primary">💾 حفظ إعدادات الرولات</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 9) الألوان وإعدادات الـ IDs -->
+            <section id="tab-theme" class="tab-panel">
+                <div class="page-header">
+                    <h1>🎨 التحكم في الألوان وآيديهات النظام</h1>
+                </div>
+
+                <div class="card mb-16">
+                    <h3>🎨 ألوان الواجهة واللوحة (مع تحديد مكان كل لون)</h3>
+                    <div class="theme-presets">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="applyThemePreset('purple')">🟣 البنفسجي الفاخر</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="applyThemePreset('blue')">🔵 الأزرق الليلي</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="applyThemePreset('crimson')">🔴 الأحمر الدموي</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="applyThemePreset('gold')">🟡 الذهبي الملكي</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="applyThemePreset('emerald')">🟢 الأخضر الزمردي</button>
+                    </div>
+                    <form id="theme-colors-form" class="grid-form">
+                        <label>
+                            🟣 اللون الأساسي (القائمة والأزرار الرئيسية)
+                            <div class="inline-form"><input type="color" id="clr-primary" /><input type="text" id="hex-primary" /></div>
+                        </label>
+                        <label>
+                            ✨ لون التوهج والحدود النشطة (Sidebar & Borders)
+                            <div class="inline-form"><input type="color" id="clr-accent" /><input type="text" id="hex-accent" /></div>
+                        </label>
+                        <label>
+                            🌑 لون الخلفية الرئيسية للموقع (Background)
+                            <div class="inline-form"><input type="color" id="clr-background" /><input type="text" id="hex-background" /></div>
+                        </label>
+                        <label>
+                            🧱 لون الكروت والقوائم الجانبية (Panels & Cards)
+                            <div class="inline-form"><input type="color" id="clr-panel" /><input type="text" id="hex-panel" /></div>
+                        </label>
+                        <label>
+                            🟡 لون التحذير الشفوي والانتظار (Alerts & Pending)
+                            <div class="inline-form"><input type="color" id="clr-alert" /><input type="text" id="hex-alert" /></div>
+                        </label>
+                        <label>
+                            🔴 لون الورن والرفض (Warns & Danger)
+                            <div class="inline-form"><input type="color" id="clr-warn" /><input type="text" id="hex-warn" /></div>
+                        </label>
+                        <label>
+                            🟢 لون النجاح والموافقة (Success & Approved)
+                            <div class="inline-form"><input type="color" id="clr-success" /><input type="text" id="hex-success" /></div>
+                        </label>
+                        <div class="btn-group" style="align-items:flex-end;">
+                            <button type="submit" class="btn btn-primary">💾 حفظ وتطبيق الألوان</button>
+                            <button type="button" class="btn btn-secondary" onclick="resetDefaultColors()">🔄 استعادة الألوان الافتراضية</button>
+                        </div>
+                    </form>
+                    <div id="theme-live-preview" class="embed-preview-card">
+                        <strong>👁️ معاينة مباشرة للون الإيمبد في ديسكورد</strong>
+                        <p class="muted-text" style="margin:6px 0 0;">هكذا ستظهر الإيمبدات واللوجات والفورمات في الديسكورد بعد الحفظ.</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>🆔 آيديهات الرومات والرولات في السيرفر (.env)</h3>
+                    <form id="system-ids-form" class="grid-form">
+                        <label>🏠 السيرفر (GUILD_ID) <input type="text" id="id-GUILD_ID" /></label>
+                        <label>📋 روم اللوج (LOG_CHANNEL_ID) <input type="text" id="id-LOG_CHANNEL_ID" /></label>
+                        <label>🎯 روم فورم التاسكات (TASK_FORM_CHANNEL_ID) <input type="text" id="id-TASK_FORM_CHANNEL_ID" /></label>
+                        <label>⚠️ شات الورنات العام (WARN_CHANNEL_ID) <input type="text" id="id-WARN_CHANNEL_ID" /></label>
+                        <label>🏖️ روم فورم الإجازات (LEAVE_FORM_ROOM_ID) <input type="text" id="id-LEAVE_FORM_ROOM_ID" /></label>
+                        <label>📩 روم تنبيهات الإجازات (LEAVE_ALERT_CHANNEL_ID) <input type="text" id="id-LEAVE_ALERT_CHANNEL_ID" /></label>
+                        <label>📡 روم الراديو (RADIO_CHANNEL_ID) <input type="text" id="id-RADIO_CHANNEL_ID" /></label>
+                        <label>⚒️ روم فورم التصنيع (CRAFTING_CHANNEL_ID) <input type="text" id="id-CRAFTING_CHANNEL_ID" /></label>
+                        <label>🧼 روم غسيل الأموال (LAUNDRY_CHANNEL_ID) <input type="text" id="id-LAUNDRY_CHANNEL_ID" /></label>
+                        <label>1️⃣ رول ورن 1 (WARN_ROLE_1_ID) <input type="text" id="id-WARN_ROLE_1_ID" /></label>
+                        <label>2️⃣ رول ورن 2 (WARN_ROLE_2_ID) <input type="text" id="id-WARN_ROLE_2_ID" /></label>
+                        <label>3️⃣ رول ورن 3 (WARN_ROLE_3_ID) <input type="text" id="id-WARN_ROLE_3_ID" /></label>
+                        <label>🍇 رول الفكهاني (FAKHANY_ROLE_ID) <input type="text" id="id-FAKHANY_ROLE_ID" /></label>
+                        <label>🌱 رول النيو فكهاني (NEW_FAKHANY_ROLE_ID) <input type="text" id="id-NEW_FAKHANY_ROLE_ID" /></label>
+                        <label>🏖️ رول الإجازة (LEAVE_ROLE_ID) <input type="text" id="id-LEAVE_ROLE_ID" /></label>
+                        <button type="submit" class="btn btn-success">💾 حفظ آيديهات النظام</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 11) خانة التصنيع (للمشرف العام فيما فوق فقط) -->
+            <section id="tab-crafting" class="tab-panel">
+                <div class="page-header">
+                    <h1>⚒️ خانة التصنيع — إدارة الأسلحة والمواد</h1>
+                    <div class="btn-group">
+                        <button class="btn btn-primary btn-sm" onclick="refreshCraftingDiscord()">🔄 تحديث فورم ديسكورد</button>
+                    </div>
+                </div>
+
+                <div class="cards-two-col mb-16">
+                    <div class="card">
+                        <h3>➕ إضافة صنف جديد</h3>
+                        <form id="add-crafting-form" class="inline-form">
+                            <input type="text" id="craft-new-name" placeholder="اسم السلاح أو الأداة" required />
+                            <select id="craft-new-cat">
+                                <option value="weapons">🔫 أسلحة وذخيرة</option>
+                                <option value="tools">🧰 أدوات وصناديق</option>
+                                <option value="medical">🩹 طبي</option>
+                            </select>
+                            <button type="submit" class="btn btn-success btn-sm">➕ إضافة</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>⚡ تعديل العدد المضاف على كل الأصناف مرة واحدة</h3>
+                        <div class="btn-group">
+                            <input type="number" id="craft-bulk-val" value="10" min="0" style="width:76px;" />
+                            <button class="btn btn-primary btn-sm" onclick="bulkCraftingAdded('set')">✅ تعيين للكل</button>
+                            <button class="btn btn-success btn-sm" onclick="bulkCraftingAdded('bump', 1)">+1 للكل</button>
+                            <button class="btn btn-success btn-sm" onclick="bulkCraftingAdded('bump', 5)">+5 للكل</button>
+                            <button class="btn btn-warning btn-sm" onclick="bulkCraftingAdded('bump', -1)">-1 للكل</button>
+                            <button class="btn btn-danger btn-sm" onclick="bulkCraftingAdded('set', 0)">تصفير الكل</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cards-two-col">
+                    <div class="card">
+                        <h3>📋 الأصناف المسجلة (<span id="craft-count">0</span>)</h3>
+                        <input type="text" id="craft-search" placeholder="🔍 ابحث عن سلاح أو أداة..." oninput="renderCraftingList()" style="width:100%;margin-bottom:10px;" />
+                        <div id="craft-items-list" class="chips-grid craft-scroll-lg"></div>
+                    </div>
+
+                    <div class="card">
+                        <h3>✏️ تعديل الصنف والمواد والصورة</h3>
+                        <div id="craft-editor-empty" class="muted-text">اختر صنفًا من القائمة للتعديل.</div>
+                        <div id="craft-editor-box" class="hidden">
+                            <div class="grid-form">
+                                <label>الاسم <input type="text" id="craft-edit-name" oninput="drawCraftingPreview()" /></label>
+                                <label>
+                                    القسم
+                                    <select id="craft-edit-cat" onchange="drawCraftingPreview()">
+                                        <option value="weapons">🔫 أسلحة وذخيرة</option>
+                                        <option value="tools">🧰 أدوات وصناديق</option>
+                                        <option value="medical">🩹 طبي</option>
+                                    </select>
+                                </label>
+                                <label style="grid-column:1 / -1;">
+                                    صورة الصنف (رابط أو رفع من جهازك)
+                                    <div class="inline-form">
+                                        <input type="text" id="craft-edit-img" placeholder="رابط صورة https://... (أو اتركه للصورة الافتراضية)" oninput="drawCraftingPreview()" />
+                                        <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                                            📁 رفع صورة
+                                            <input type="file" accept="image/*" onchange="uploadCraftingImage(event)" style="display:none;" />
+                                        </label>
+                                    </div>
+                                </label>
+                                <label style="grid-column:1 / -1;">
+                                    📝 ملاحظات / معدات إضافية (اختياري — تظهر تحت الجدول في الصورة لو مضافة فقط)
+                                    <input type="text" id="craft-edit-note" placeholder="مثال: يحتاج مخطط تصنيع + طاولة مستوى 10 (اتركه فارغًا لعدم الإظهار)" oninput="drawCraftingPreview()" />
+                                </label>
+                            </div>
+
+                            <div class="mt-10" style="border-top:1px solid var(--border);padding-top:10px;">
+                                <div class="inline-form" style="margin-bottom:8px;">
+                                    <input type="text" id="craft-mat-name" placeholder="اسم المادة" />
+                                    <input type="number" id="craft-mat-qty" placeholder="الأساسي" min="1" style="width:85px;" />
+                                    <input type="number" id="craft-mat-add" placeholder="المضاف" min="0" style="width:85px;" />
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="addCraftingMaterial()">+ مادة</button>
+                                </div>
+                                <div id="craft-materials-list" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
+                            </div>
+
+                            <div class="btn-group mt-10">
+                                <button type="button" class="btn btn-success" onclick="saveCurrentCraftingItem()">💾 حفظ وتحديث الديسكورد</button>
+                                <button type="button" class="btn btn-danger" onclick="deleteCurrentCraftingItem()">🗑️ حذف الصنف</button>
+                            </div>
+
+                            <div class="mt-10">
+                                <small class="muted-text">👁️ معاينة الصورة التي ستظهر في ديسكورد:</small>
+                                <canvas id="craft-preview-canvas" width="760" height="420" style="width:100%;height:auto;border-radius:10px;border:1px solid var(--border);margin-top:6px;"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 12) نظام غسيل الأموال (مسئول غسيل / Co-Owner / Owner) -->
+            <section id="tab-laundry" class="tab-panel">
+                <div class="page-header">
+                    <h1>🧼 نظام غسيل الأموال والسجل المستقل</h1>
+                    <div class="btn-group">
+                        <span id="lnd-status-pill" class="pill pill-green">🟢 مفتوح (متاح)</span>
+                        <button class="btn btn-primary btn-sm" onclick="refreshLaundryDiscord()">🔄 تحديث / إرسال الفورم في ديسكورد</button>
+                    </div>
+                </div>
+
+                <!-- حالة استقبال الطلبات (متاح / مغلق) -->
+                <div class="card mb-16">
+                    <div class="action-bar">
+                        <div style="flex:1;min-width:220px;">
+                            <h3 style="margin:0 0 6px;">🚦 حالة استقبال طلبات الغسيل</h3>
+                            <input type="text" id="lnd-status-note" placeholder="ملاحظة الحالة (مثال: متاح الآن في السيرفر / غير متواجد حاليًا)" style="width:100%;" />
+                        </div>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-success btn-sm" onclick="setLaundryOpen(true)">🟢 فتح الطلبات (متواجد)</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="setLaundryOpen(false)">🔴 قفل الطلبات (غير متواجد)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-grid mb-16">
+                    <div class="stat-card"><span class="stat-label">⏳ طلبات معلقة</span><strong id="lnd-stat-pending">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">✅ عمليات معتمدة</span><strong id="lnd-stat-approved">0</strong></div>
+                    <div class="stat-card"><span class="stat-label">🔴 إجمالي الأحمر المغسول</span><strong id="lnd-stat-dirty">$0</strong></div>
+                    <div class="stat-card"><span class="stat-label">🟢 إجمالي الصافي المسلم</span><strong id="lnd-stat-clean">$0</strong></div>
+                </div>
+
+                <!-- الطلبات المعلقة -->
+                <div class="card mb-16">
+                    <h3>🔔 طلبات الغسيل الواردة (بانتظار الاستلام والموافقة)</h3>
+                    <div id="lnd-pending-list" class="space-y-2" style="display:flex;flex-direction:column;gap:8px;"></div>
+                </div>
+
+                <!-- السجل المستقل للويب -->
+                <div class="card mb-16">
+                    <div class="page-header" style="margin-bottom:10px;">
+                        <h3 style="margin:0;">📊 سجل غسيل الأموال (خاص بالويب فقط)</h3>
+                        <div class="btn-group">
+                            <input type="text" id="lnd-log-search" class="search-input" placeholder="🔍 ابحث بالعضو أو المورد..." oninput="renderLaundryLogs()" />
+                            <select id="lnd-log-filter" class="select-input" onchange="renderLaundryLogs()">
+                                <option value="all">كل الحالات</option>
+                                <option value="approved">✅ مقبولة فقط</option>
+                                <option value="rejected">❌ مرفوضة فقط</option>
+                                <option value="pending">⏳ معلقة فقط</option>
+                            </select>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="exportLaundryLogs()">⬇️ تصدير JSON</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="clearOldLaundryLogs()">🗑️ مسح المنتهية</button>
+                        </div>
+                    </div>
+                    <div class="table-card">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>العضو</th>
+                                    <th>المبلغ الأحمر</th>
+                                    <th>النسبة</th>
+                                    <th>الصافي ($)</th>
+                                    <th>عدد المرات</th>
+                                    <th>الموارد المطلوبة</th>
+                                    <th>المسئول المستلم</th>
+                                    <th>الحالة</th>
+                                    <th>التاريخ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lnd-logs-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- حاسبة تجربة سريعة + تسجيل غسيل يدوي -->
+                <div class="cards-two-col mb-16">
+                    <div class="card">
+                        <h3>🧮 حاسبة تجربة سريعة (اختبر النسب والموارد مباشرة)</h3>
+                        <div class="grid-form">
+                            <label>
+                                اختر المستوى
+                                <select id="lnd-sim-tier" onchange="updateLaundrySimulator()"></select>
+                            </label>
+                            <label>
+                                🔴 المبلغ الأحمر التجريبي
+                                <input type="number" id="lnd-sim-dirty" value="15000" min="100" oninput="updateLaundrySimulator()" />
+                            </label>
+                        </div>
+                        <div id="lnd-sim-result" class="mt-10" style="padding:10px;border-radius:10px;background:var(--panel-2);border:1px solid var(--border);font-size:13px;"></div>
+                    </div>
+
+                    <div class="card">
+                        <h3>➕ تسجيل عملية غسيل يدوية (تُعتمد فورًا في السجل)</h3>
+                        <form id="lnd-manual-form" class="grid-form">
+                            <label>
+                                User ID العضو
+                                <input type="text" id="lnd-manual-uid" placeholder="User ID..." required />
+                            </label>
+                            <label>
+                                المستوى
+                                <select id="lnd-manual-tier"></select>
+                            </label>
+                            <label>
+                                🔴 المبلغ الأحمر
+                                <input type="number" id="lnd-manual-dirty" placeholder="مثال: 7500" min="100" required />
+                            </label>
+                            <div style="display:flex;align-items:flex-end;">
+                                <button type="submit" class="btn btn-success" style="width:100%;">✅ تسجيل واعتماد</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- إعدادات النسب والموارد (بعرض كامل مريح) -->
+                <div class="card mb-16">
+                    <div class="page-header" style="margin-bottom:12px;">
+                        <div>
+                            <h3 style="margin:0;">⚙️ مستويات الغسيل والموارد</h3>
+                            <small class="muted-text">حدد لكل مستوى: كل كام فلوس حمراء ← يدي كام أخضر، وموارد كل مستوى (كل كام غسلة أو ثابت للطلب كله).</small>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="addLaundryTier()">+ إضافة مستوى جديد</button>
+                    </div>
+                    <div id="lnd-tiers-editor" style="display:flex;flex-direction:column;gap:14px;"></div>
+                    <button type="button" class="btn btn-success mt-10" onclick="saveLaundryConfig()">💾 حفظ النسب والموارد وتحديث الديسكورد</button>
+                </div>
+
+                <!-- إشعارات الخاص -->
+                <div class="card">
+                    <h3>📩 الأشخاص الذين يصلهم إشعار خاص (DM) عند طلب غسيل</h3>
+                    <form id="lnd-notify-form" class="inline-form">
+                        <input type="text" id="lnd-notify-uid" placeholder="أدخل Discord User ID للشخص" required />
+                        <button type="submit" class="btn btn-primary btn-sm">➕ إضافة</button>
+                    </form>
+                    <ul id="lnd-notify-list" class="item-list mt-10"></ul>
+                </div>
+            </section>
+
+            <!-- 10) اللوجات والقوانين -->
+            <section id="tab-logs" class="tab-panel">
+                <div class="page-header">
+                    <h1>🗂️ اللوجات وسجل القوانين</h1>
+                    <div class="btn-group">
+                        <input type="text" id="log-search-input" class="search-input" placeholder="ابحث في اللوجات..." />
+                        <select id="log-type-select" class="select-input">
+                            <option value="warnings">⚠️ سجل الورنات والتحذيرات</option>
+                            <option value="audit">🛠️ سجل عمليات الإدارة</option>
+                            <option value="discord">📋 لوجات قناة الديسكورد (Live)</option>
+                            <option value="messages">📨 سجل رسائل البوت</option>
+                            <option value="rules">📜 موافقات القوانين</option>
+                            <option value="voices">🔒 الفويسات المقفولة بالبوت</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="exportCurrentLogs()">⬇️ تصدير JSON</button>
+                    </div>
+                </div>
+
+                <div class="table-card">
+                    <table>
+                        <thead id="logs-thead"></thead>
+                        <tbody id="logs-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- نافذة كتابة السبب للورن أو التحذير -->
+    <div id="action-modal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <h3 id="action-modal-title">تنفيذ إجراء</h3>
+            <p id="action-modal-desc" class="muted-text"></p>
+            <textarea id="action-modal-reason" rows="3" placeholder="اكتب السبب هنا (إلزامي)..."></textarea>
+            <div class="btn-group mt-10">
+                <button id="action-modal-confirm" class="btn btn-primary">تأكيد وإرسال</button>
+                <button class="btn btn-secondary" onclick="closeActionModal()">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="craft-hover-popup" class="craft-hover-popup hidden">
+        <img id="craft-hover-img" src="/logo.jpg" alt="" />
+        <div class="craft-hover-info">
+            <strong id="craft-hover-name">—</strong>
+            <small id="craft-hover-meta" class="muted-text">—</small>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <script src="/app.js"></script>
+</body>
+</html>

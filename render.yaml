@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: elfaklhany-web-dashboard
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: MONGO_URI
+        sync: false
+      - key: TOKEN
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: WHITELISTED_USER_IDS
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_REDIRECT_URI
+        sync: false

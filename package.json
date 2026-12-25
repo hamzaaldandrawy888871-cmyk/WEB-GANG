@@ -1,0 +1,17 @@
+{
+  "name": "elfaklhany-web-dashboard",
+  "version": "1.0.0",
+  "description": "Standalone Web Dashboard for Elfaklhany Gang Bot",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "lint": "node test/syntax-check.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.0.0",
+    "express": "^4.21.0",
+    "mongoose": "^8.0.0"
+  }
+}
